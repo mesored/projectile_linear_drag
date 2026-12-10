@@ -3,14 +3,14 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using VirtualLab.Core.Simulation;
 using VirtualLab.Core.Solvers;
+using VirtualLab.Export;
 using VirtualLab.UI.Views;
 
 namespace VirtualLab.UI;
 
 /// <summary>
 /// Точка сборки приложения (Composition Root).
-/// Пока окно получает расчётные сценарии напрямую; оформление CreateEngine()
-/// и подключение экспорта выполняются в PR интеграции.
+/// Создание solver и экспортёров сосредоточено здесь; окно получает готовые зависимости.
 /// </summary>
 public partial class App : Application
 {
@@ -20,15 +20,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var engines = new[]
-            {
-                new SimulationEngine(new RungeKutta4Solver()),
-                new SimulationEngine(new EulerSolver())
-            };
-
-            desktop.MainWindow = new MainWindow(engines);
+            desktop.MainWindow = CreateMainWindow();
         }
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    public static SimulationEngine CreateEngine(ISolver solver) => new(solver);
+
+    public static MainWindow CreateMainWindow() => new(
+        [CreateEngine(new RungeKutta4Solver()), CreateEngine(new EulerSolver())],
+        [new CsvSimulationExporter(), new JsonSimulationExporter()]);
 }

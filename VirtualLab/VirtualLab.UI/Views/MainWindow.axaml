@@ -64,11 +64,17 @@
                 <CheckBox x:Name="ShowExactBox" Content="Точное решение" IsChecked="True" Click="OnDisplayOptionClick" />
                 <CheckBox x:Name="ShowNoDragBox" Content="Полёт без сопротивления" IsChecked="True" Click="OnDisplayOptionClick" />
 
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
-                    <Button x:Name="CalculateButton" Content="Рассчитать" Classes="accent" Click="OnCalculateClick" />
-                    <Button x:Name="AnimateButton" Content="Анимация" IsEnabled="False" Click="OnAnimateClick" />
-                    <Button Content="Сброс" Click="OnResetClick" />
-                </StackPanel>
+                <WrapPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <Button x:Name="CalculateButton" Content="Рассчитать" Classes="accent" Margin="0,0,8,8" Click="OnCalculateClick" />
+                    <Button x:Name="AnimateButton" Content="Анимация" IsEnabled="False" Margin="0,0,8,8" Click="OnAnimateClick" />
+                    <Button x:Name="ResetButton" Content="Сброс" Margin="0,0,0,8" Click="OnResetClick" />
+                </WrapPanel>
+
+                <TextBlock Classes="section" Text="Сохранить последний расчёт" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <ComboBox x:Name="ExportFormatBox" HorizontalAlignment="Stretch" />
+                    <Button Grid.Column="1" x:Name="ExportButton" Content="Сохранить…" Margin="8,0,0,0" IsEnabled="False" Click="OnExportClick" />
+                </Grid>
 
                 <TextBlock x:Name="ErrorText" Foreground="#B3261E" TextWrapping="Wrap" Margin="0,10,0,0" />
             </StackPanel>

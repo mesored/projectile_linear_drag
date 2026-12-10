@@ -5,9 +5,11 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using VirtualLab.Core.Models;
 using VirtualLab.Core.Simulation;
+using VirtualLab.Export;
 using VirtualLab.UI.Controls;
 
 namespace VirtualLab.UI.Views;
@@ -28,6 +30,7 @@ public partial class MainWindow : Window
     private const double AnimationSeconds = 4.0;
 
     private readonly IReadOnlyList<SimulationEngine> _engines;
+    private readonly IReadOnlyList<ISimulationExporter> _exporters;
     private readonly DispatcherTimer _animationTimer;
     private readonly Stopwatch _animationClock = new();
 
@@ -36,19 +39,22 @@ public partial class MainWindow : Window
 
     /// <summary>Конструктор для дизайнера XAML: окно без расчётного модуля.</summary>
     public MainWindow()
-        : this(Array.Empty<SimulationEngine>())
+        : this(Array.Empty<SimulationEngine>(), Array.Empty<ISimulationExporter>())
     {
     }
 
     /// <param name="engines">Расчётные сценарии Core — по одному на численный метод.</param>
-    public MainWindow(IReadOnlyList<SimulationEngine> engines)
+    public MainWindow(IReadOnlyList<SimulationEngine> engines, IReadOnlyList<ISimulationExporter> exporters)
     {
         _engines = engines ?? throw new ArgumentNullException(nameof(engines));
+        _exporters = exporters ?? throw new ArgumentNullException(nameof(exporters));
         InitializeComponent();
 
         MethodBox.ItemsSource = _engines.Select(engine => engine.Solver.Name).ToList();
         MethodBox.SelectedIndex = _engines.Count > 0 ? 0 : -1;
         CalculateButton.IsEnabled = _engines.Count > 0;
+        ExportFormatBox.ItemsSource = _exporters.Select(exporter => exporter.Name).ToList();
+        ExportFormatBox.SelectedIndex = _exporters.Count > 0 ? 0 : -1;
         StatusText.Text = _engines.Count > 0
             ? "Готово к расчёту."
             : "Расчётный модуль не подключён.";
@@ -61,6 +67,14 @@ public partial class MainWindow : Window
     private void OnCalculateClick(object? sender, RoutedEventArgs e)
     {
         StopAnimation();
+
+        // Старый результат нельзя принять за результат нового неудачного расчёта.
+        _result = null;
+        _noDragResult = null;
+        ExportButton.IsEnabled = false;
+        AnimateButton.IsEnabled = false;
+        ResultText.Text = string.Empty;
+        UpdatePlot();
 
         if (!TryReadParameters(out var parameters))
         {
@@ -91,7 +105,70 @@ public partial class MainWindow : Window
         UpdatePlot();
         ShowResults();
         AnimateButton.IsEnabled = _result.Points.Count > 1;
+        ExportButton.IsEnabled = _exporters.Count > 0;
         StatusText.Text = $"Расчёт выполнен: {_result.Points.Count} точек, метод — {_result.SolverName}.";
+    }
+
+    private async void OnExportClick(object? sender, RoutedEventArgs e)
+    {
+        if (_result is not { } result || ExportFormatBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var exporter = _exporters[ExportFormatBox.SelectedIndex];
+        ExportButton.IsEnabled = false;
+        try
+        {
+            if (!StorageProvider.CanSave)
+            {
+                ErrorText.Text = "В этой среде недоступен диалог сохранения файлов.";
+                return;
+            }
+
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = $"Сохранить результат в {exporter.Name}",
+                SuggestedFileName = $"projectile-linear-drag.{exporter.Extension}",
+                DefaultExtension = exporter.Extension,
+                ShowOverwritePrompt = true,
+                FileTypeChoices = [new FilePickerFileType(exporter.Name)
+                {
+                    Patterns = [$"*.{exporter.Extension}"],
+                    MimeTypes = [exporter.MimeType]
+                }]
+            });
+
+            if (file is null)
+            {
+                StatusText.Text = "Сохранение отменено.";
+                return;
+            }
+
+            string fileName = file.Name;
+            using (file)
+            {
+                await using var stream = await file.OpenWriteAsync();
+                if (stream.CanSeek)
+                {
+                    stream.SetLength(0);
+                }
+
+                await exporter.ExportAsync(result, stream);
+            }
+
+            ErrorText.Text = string.Empty;
+            StatusText.Text = $"Результат сохранён: {fileName} ({exporter.Name}).";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+            ErrorText.Text = $"Не удалось сохранить файл: {ex.Message}";
+            StatusText.Text = "Сохранение не выполнено.";
+        }
+        finally
+        {
+            ExportButton.IsEnabled = _result is not null && _exporters.Count > 0;
+        }
     }
 
     private void OnStokesClick(object? sender, RoutedEventArgs e)
@@ -146,12 +223,17 @@ public partial class MainWindow : Window
         _noDragResult = null;
         MassBox.Text = "1";
         DragBox.Text = "0.5";
+        ViscosityBox.Text = "1.5";
+        RadiusBox.Text = "0.02";
         SpeedBox.Text = "20";
         AngleBox.Text = "45";
         HeightBox.Text = "0";
         GravityBox.Text = "9.81";
         StepBox.Text = "0.01";
         MaxTimeBox.Text = "100";
+        MethodBox.SelectedIndex = _engines.Count > 0 ? 0 : -1;
+        ShowExactBox.IsChecked = true;
+        ShowNoDragBox.IsChecked = true;
         foreach (var box in InputBoxes())
         {
             box.ClearValue(TextBox.BorderBrushProperty);
@@ -160,6 +242,7 @@ public partial class MainWindow : Window
         ErrorText.Text = string.Empty;
         ResultText.Text = string.Empty;
         AnimateButton.IsEnabled = false;
+        ExportButton.IsEnabled = false;
         StatusText.Text = "Параметры сброшены.";
         UpdatePlot();
     }
@@ -229,15 +312,16 @@ public partial class MainWindow : Window
         var lines = new List<string>
         {
             $"τ = m/k = {tau};   {landed}",
-            $"Время полёта:     {_result.FlightTime,10:F3} с",
-            $"Дальность:        {_result.Range,10:F3} м",
-            $"Наибольшая высота:{_result.MaxHeight,10:F3} м",
+            $"{(_result.Landed ? "Время полёта" : "Время расчёта")}: {_result.FlightTime:F3} с",
+            $"{(_result.Landed ? "Дальность" : "Перемещение к концу расчёта")}: {_result.Range:F3} м",
+            $"Максимальная высота по точкам: {_result.MaxHeight:F3} м",
             $"Расхождение с точным решением: {_result.MaxPositionError:E2} м"
         };
 
         if (_noDragResult is not null)
         {
-            lines.Add($"Без сопротивления: дальность {_noDragResult.Range:F3} м, высота {_noDragResult.MaxHeight:F3} м, время {_noDragResult.FlightTime:F3} с");
+            string scope = _noDragResult.Landed ? "Без сопротивления" : "Без сопротивления (к концу расчёта)";
+            lines.Add($"{scope}: перемещение {_noDragResult.Range:F3} м, высота по точкам {_noDragResult.MaxHeight:F3} м, время {_noDragResult.FlightTime:F3} с");
         }
 
         ResultText.Text = string.Join(Environment.NewLine, lines);

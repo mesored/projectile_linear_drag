@@ -7,6 +7,74 @@
 **Архитектура:** слоистая — `VirtualLab.Core` / `VirtualLab.Export` / `VirtualLab.UI` (Avalonia)<br>
 **Репозиторий:** [mesored/projectile_linear_drag](https://github.com/mesored/projectile_linear_drag)
 
+## Быстрый запуск
+
+Для сборки нужен **.NET SDK 10.0.401** или совместимый SDK 10.0 с учётом `global.json`.
+Приложение запускается на Windows, Linux и macOS с графическим рабочим столом.
+
+```sh
+git clone https://github.com/mesored/projectile_linear_drag.git
+cd projectile_linear_drag
+dotnet restore VirtualLab/VirtualLab.sln
+dotnet build VirtualLab/VirtualLab.sln --configuration Release --no-restore --warnaserror
+dotnet test VirtualLab/VirtualLab.sln --configuration Release --no-build
+dotnet run --project VirtualLab/VirtualLab.UI/VirtualLab.UI.csproj --configuration Release --no-build
+```
+
+В интеграционном PR эти возможности находятся в ветке `lab-4/integration`;
+до его слияния после клонирования выполните `git switch lab-4/integration`.
+
+На Linux нужны системные библиотеки X11, fontconfig и графической подсистемы;
+на обычном рабочем столе они, как правило, уже установлены. Сервер без дисплея
+может выполнять все тесты: проверки UI используют Avalonia Headless и не требуют X11.
+
+## Работа со стендом
+
+1. Введите массу, сопротивление, начальную скорость, угол, высоту, `g`, шаг и предел времени.
+   Десятичные числа принимаются как с точкой, так и с запятой.
+2. Выберите RK4 или метод Эйлера и нажмите **Рассчитать**.
+3. Сравните численную траекторию с точной и с полётом без сопротивления; включите **Анимацию**.
+4. Выберите CSV или JSON в блоке **Сохранить последний расчёт** и нажмите **Сохранить…**.
+   Сохраняется последний успешный расчёт вместе с его исходными параметрами.
+   Изменённые после расчёта поля попадут в файл только после нового расчёта.
+5. **Сброс** очищает результат и восстанавливает параметры по умолчанию.
+
+При ошибке нового расчёта старый результат очищается, а сохранение становится недоступно.
+Отмена диалога сохранения не меняет результат. Ошибки записи отображаются в окне.
+При достижении предела времени выводятся время расчёта и перемещение, а не время полного полёта.
+Высота в текущем Core — максимум по рассчитанным точкам, без уточнения вершины между шагами.
+
+Параметры для первой демонстрации: `m = 1 кг`, `k = 0.5 кг/с`, `v₀ = 20 м/с`,
+`α = 45°`, `y₀ = 0`, `g = 9.81 м/с²`, `Δt = 0.01 с`, `MaxTime = 100 с`, RK4.
+Ожидаются время около **2.410 с**, дальность **19.809 м**, высота по точкам **6.985 м**.
+
+Форматы файлов и проверка данных описаны в [docs/export-format.md](docs/export-format.md),
+план интеграции и границы ответственности — в [docs/integration.md](docs/integration.md),
+демонстрация — в [docs/demo.md](docs/demo.md).
+
+Проверенное окно интеграционной сборки (Linux):
+
+![Расчёт, график и панель сохранения](docs/images/virtual-lab.jpg)
+
+Результаты проверок и их границы: [docs/validation.md](docs/validation.md).
+
+## Готовые сборки
+
+CI после тестов публикует автономные сборки с .NET runtime: `VirtualLab-win-x64`,
+`VirtualLab-linux-x64`, `VirtualLab-osx-arm64`. Они доступны в **Actions → успешный запуск → Artifacts**
+14 дней. Скачайте подходящий архив, распакуйте всю папку и запустите `VirtualLab.UI.exe`
+на Windows или `VirtualLab.UI` на Linux/macOS. На Unix после скачивания может понадобиться
+`chmod +x VirtualLab.UI`. Пакет macOS предназначен для Apple Silicon; подписанный `.app`/установщик
+в этой лабораторной не создаётся. Артефакты CI не заменяют проверку запуска на машине защиты.
+
+Собрать пакет вручную (пример для Windows x64):
+
+```sh
+dotnet publish VirtualLab/VirtualLab.UI/VirtualLab.UI.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/VirtualLab-win-x64
+```
+
+Для Linux используйте `linux-x64`, для Apple Silicon — `osx-arm64`, для Intel Mac — `osx-x64`.
+
 ## Роли тройки — цикл лабораторных
 
 ### Состав команды
@@ -68,7 +136,7 @@ y(t) = y₀ + τ·(vᵧ₀ + g·τ)·(1 − e^(−t/τ)) − g·τ·t
 
 ## Архитектура
 
-Структура решения (создаётся в `lab-4/solution-skeleton`):
+Структура решения:
 
 ```text
 VirtualLab/VirtualLab.sln
@@ -76,6 +144,7 @@ VirtualLab/VirtualLab.Core/          физическая модель, solver, 
 VirtualLab/VirtualLab.Export/        экспорт результатов в CSV и JSON
 VirtualLab/VirtualLab.UI/            Avalonia: окно, ввод, график, Composition Root
 VirtualLab/VirtualLab.Core.Tests/    тесты модели и solver
+VirtualLab/VirtualLab.Integration.Tests/  тесты Composition Root, UI и экспорта
 ```
 
 Правила зависимостей:
@@ -84,6 +153,10 @@ VirtualLab/VirtualLab.Core.Tests/    тесты модели и solver
 - `VirtualLab.Export` работает с результатами Core и не содержит UI;
 - `VirtualLab.UI` отвечает за ввод, валидацию, отображение и связывание слоёв;
 - `GetDerivatives` и шаг solver не размещаются в обработчиках кнопок и в коде представлений.
+
+`App.CreateMainWindow()` создаёт окно, оба экспортёра и два движка через `CreateEngine(ISolver)`.
+Окно получает готовые зависимости. Экспортёры принимают `SimulationResult` и поток;
+диалог выбора файла принадлежит UI. Ни Core, ни Export не зависят от Avalonia.
 
 ## Правила GitHub
 
@@ -112,10 +185,12 @@ VirtualLab/VirtualLab.Core.Tests/    тесты модели и solver
 
 ## Готовность к защите
 
-- [ ] `dotnet build` выполняется без ошибок
-- [ ] `dotnet test` выполняется без ошибок
-- [ ] Core: RK4 сверен с точным решением, проверены `Δt/2` и предел `τ → ∞`
-- [ ] UI: график и анимация работают, ввод «abc» не роняет приложение
-- [ ] Экспорт CSV/JSON сохраняет рассчитанные данные
+- [x] `dotnet build` выполняется без ошибок в интеграционной ветке
+- [x] `dotnet test` выполняется без ошибок в интеграционной ветке
+- [x] Core: RK4 сверен с точным решением, проверены `Δt/2` и предел `τ → ∞`
+- [x] UI: график, анимация и ввод «abc» проверены на Linux; целевая машина защиты проверяется отдельно
+- [x] Экспорт CSV/JSON сохраняет рассчитанные данные, включая `k = 0`
+- [ ] Core: исправлены [известные граничные случаи](docs/known-core-issues.md)
 - [ ] Основные изменения прошли review и объединены в `main`
-- [ ] Команда подготовила демонстрацию на 2–3 минуты
+- [x] Подготовлен [сценарий демонстрации на 2–3 минуты](docs/demo.md)
+- [ ] Команда отрепетировала демонстрацию на машине защиты

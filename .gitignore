@@ -5,6 +5,7 @@
 *.trx
 *.coverage
 *.coveragexml
+artifacts/
 
 # IDE and per-user settings
 .vs/

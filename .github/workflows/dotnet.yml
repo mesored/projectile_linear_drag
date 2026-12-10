@@ -15,9 +15,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            runtime: linux-x64
+          - os: windows-latest
+            runtime: win-x64
+          - os: macos-latest
+            runtime: osx-arm64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - name: Install .NET SDK required by the repository
@@ -29,6 +35,23 @@ jobs:
       - name: Restore
         run: dotnet restore VirtualLab/VirtualLab.sln
       - name: Build
-        run: dotnet build VirtualLab/VirtualLab.sln --configuration Release --no-restore
+        run: dotnet build VirtualLab/VirtualLab.sln --configuration Release --no-restore --warnaserror
       - name: Test
-        run: dotnet test VirtualLab/VirtualLab.sln --configuration Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test VirtualLab/VirtualLab.sln --configuration Release --no-build --logger "console;verbosity=normal" --logger trx --results-directory TestResults
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.runtime }}
+          path: TestResults/*.trx
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Publish desktop application (includes .NET runtime)
+        run: dotnet publish VirtualLab/VirtualLab.UI/VirtualLab.UI.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained true --output artifacts/VirtualLab-${{ matrix.runtime }} --warnaserror
+      - name: Upload desktop application
+        uses: actions/upload-artifact@v7
+        with:
+          name: VirtualLab-${{ matrix.runtime }}
+          path: artifacts/VirtualLab-${{ matrix.runtime }}/
+          if-no-files-found: error
+          retention-days: 14
