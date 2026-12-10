@@ -13,6 +13,18 @@ namespace VirtualLab.UI.Controls;
 /// </summary>
 public sealed class SimulationPlotView : Control
 {
+    public static readonly StyledProperty<bool> EqualAxisScaleProperty =
+        AvaloniaProperty.Register<SimulationPlotView, bool>(nameof(EqualAxisScale), defaultValue: true);
+
+    static SimulationPlotView() => AffectsRender<SimulationPlotView>(EqualAxisScaleProperty);
+
+    /// <summary>Один метр по X и Y имеет одинаковую длину на экране: углы не искажаются.</summary>
+    public bool EqualAxisScale
+    {
+        get => GetValue(EqualAxisScaleProperty);
+        set => SetValue(EqualAxisScaleProperty, value);
+    }
+
     private const double MarginLeft = 64;
     private const double MarginRight = 20;
     private const double MarginTop = 20;
@@ -66,16 +78,11 @@ public sealed class SimulationPlotView : Control
             Math.Max(10, size.Height - MarginTop - MarginBottom));
 
         var (xMin, xMax, yMin, yMax) = GetDataRange();
-        double xStep = NiceStep(xMax - xMin, 8);
-        double yStep = NiceStep(yMax - yMin, 6);
-        xMin = Math.Floor(xMin / xStep) * xStep;
-        xMax = Math.Ceiling(xMax / xStep) * xStep;
-        yMin = Math.Floor(yMin / yStep) * yStep;
-        yMax = Math.Ceiling(yMax / yStep) * yStep;
-
-        Point ToScreen(Point p) => new(
-            plot.Left + (p.X - xMin) / (xMax - xMin) * plot.Width,
-            plot.Bottom - (p.Y - yMin) / (yMax - yMin) * plot.Height);
+        var viewport = PlotViewport.Create(plot, xMin, xMax, yMin, yMax, EqualAxisScale);
+        (xMin, xMax, yMin, yMax) = (viewport.XMin, viewport.XMax, viewport.YMin, viewport.YMax);
+        double xStep = viewport.XStep;
+        double yStep = viewport.YStep;
+        Point ToScreen(Point p) => viewport.ToScreen(p);
 
         DrawGridAndLabels(context, plot, xMin, xMax, xStep, yMin, yMax, yStep, ToScreen);
 
@@ -152,15 +159,6 @@ public sealed class SimulationPlotView : Control
         yMax += (yMax - yMin) * 0.08;
         xMax += (xMax - xMin) * 0.03;
         return (xMin, xMax, yMin, yMax);
-    }
-
-    private static double NiceStep(double range, int targetTicks)
-    {
-        double raw = range / targetTicks;
-        double magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
-        double normalized = raw / magnitude;
-        double nice = normalized < 1.5 ? 1 : normalized < 3 ? 2 : normalized < 7 ? 5 : 10;
-        return nice * magnitude;
     }
 
     private static void DrawGridAndLabels(
