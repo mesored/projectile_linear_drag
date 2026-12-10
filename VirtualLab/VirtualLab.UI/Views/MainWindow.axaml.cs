@@ -234,6 +234,7 @@ public partial class MainWindow : Window
         MethodBox.SelectedIndex = _engines.Count > 0 ? 0 : -1;
         ShowExactBox.IsChecked = true;
         ShowNoDragBox.IsChecked = true;
+        EqualAxesBox.IsChecked = true;
         foreach (var box in InputBoxes())
         {
             box.ClearValue(TextBox.BorderBrushProperty);
@@ -275,6 +276,9 @@ public partial class MainWindow : Window
     /// <summary>Перестраивает график по последнему результату и флажкам отображения.</summary>
     private void UpdatePlot()
     {
+        PlotView.EqualAxisScale = EqualAxesBox.IsChecked == true;
+        ScaleHintText.IsVisible = !PlotView.EqualAxisScale;
+
         if (_result is null)
         {
             PlotView.SetSeries(Array.Empty<PlotSeries>());
@@ -311,6 +315,7 @@ public partial class MainWindow : Window
 
         var lines = new List<string>
         {
+            $"Начальный угол: {p.AngleDegrees:G6}°",
             $"τ = m/k = {tau};   {landed}",
             $"{(_result.Landed ? "Время полёта" : "Время расчёта")}: {_result.FlightTime:F3} с",
             $"{(_result.Landed ? "Дальность" : "Перемещение к концу расчёта")}: {_result.Range:F3} м",

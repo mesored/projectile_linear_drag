@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using VirtualLab.UI;
+using VirtualLab.UI.Controls;
 
 namespace VirtualLab.Integration.Tests;
 
@@ -25,6 +26,41 @@ public class MainWindowTests
             Assert.True(Control<Button>(window, "ExportButton").IsEnabled);
             Assert.True(Control<Button>(window, "AnimateButton").IsEnabled);
             Assert.Contains("19.809", Control<SelectableTextBlock>(window, "ResultText").Text!.Replace(',', '.'));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ScaleOption_ChangesOnlyThePlotAndResetRestoresEqualAxes()
+    {
+        var window = App.CreateMainWindow();
+        try
+        {
+            window.Show();
+            Control<TextBox>(window, "MassBox").Text = "10";
+            Control<TextBox>(window, "DragBox").Text = "30";
+            Control<TextBox>(window, "SpeedBox").Text = "30";
+            Control<TextBox>(window, "AngleBox").Text = "10";
+            Click(window, "CalculateButton");
+            var resultText = Control<SelectableTextBlock>(window, "ResultText").Text;
+            Assert.Contains("Начальный угол: 10°", resultText);
+            Assert.Contains("8.904", resultText!.Replace(',', '.'));
+            var plot = Control<SimulationPlotView>(window, "PlotView");
+            Assert.True(plot.EqualAxisScale);
+            Assert.False(Control<TextBlock>(window, "ScaleHintText").IsVisible);
+
+            var option = Control<CheckBox>(window, "EqualAxesBox");
+            option.IsChecked = false;
+            option.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(plot.EqualAxisScale);
+            Assert.True(Control<TextBlock>(window, "ScaleHintText").IsVisible);
+            Assert.Equal(resultText, Control<SelectableTextBlock>(window, "ResultText").Text);
+            Assert.True(Control<Button>(window, "ExportButton").IsEnabled);
+
+            Click(window, "ResetButton");
+            Assert.True(plot.EqualAxisScale);
+            Assert.True(option.IsChecked);
+            Assert.False(Control<TextBlock>(window, "ScaleHintText").IsVisible);
         }
         finally { window.Close(); }
     }

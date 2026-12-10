@@ -63,6 +63,10 @@
                 <TextBlock Classes="section" Text="Показывать на графике" />
                 <CheckBox x:Name="ShowExactBox" Content="Точное решение" IsChecked="True" Click="OnDisplayOptionClick" />
                 <CheckBox x:Name="ShowNoDragBox" Content="Полёт без сопротивления" IsChecked="True" Click="OnDisplayOptionClick" />
+                <CheckBox x:Name="EqualAxesBox" Content="Одинаковый масштаб X и Y" IsChecked="True" Click="OnDisplayOptionClick"
+                          ToolTip.Tip="Один метр по X и Y одинаков на экране. Начальный наклон соответствует углу броска." />
+                <TextBlock x:Name="ScaleHintText" IsVisible="False" FontSize="11" Foreground="#8A4B08" TextWrapping="Wrap"
+                           Text="Масштабы осей различаются: видимый угол искажён." />
 
                 <WrapPanel Orientation="Horizontal" Margin="0,14,0,0">
                     <Button x:Name="CalculateButton" Content="Рассчитать" Classes="accent" Margin="0,0,8,8" Click="OnCalculateClick" />
