@@ -11,6 +11,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtualLab.UI", "VirtualLab
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtualLab.Core.Tests", "VirtualLab.Core.Tests\VirtualLab.Core.Tests.csproj", "{521C1228-94D5-47BF-A55E-61EEA7BCF563}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtualLab.Integration.Tests", "VirtualLab.Integration.Tests\VirtualLab.Integration.Tests.csproj", "{97E739DA-6425-46CA-8772-5B0A534C24DA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{521C1228-94D5-47BF-A55E-61EEA7BCF563}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{521C1228-94D5-47BF-A55E-61EEA7BCF563}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{521C1228-94D5-47BF-A55E-61EEA7BCF563}.Release|Any CPU.Build.0 = Release|Any CPU
+		{97E739DA-6425-46CA-8772-5B0A534C24DA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{97E739DA-6425-46CA-8772-5B0A534C24DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{97E739DA-6425-46CA-8772-5B0A534C24DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{97E739DA-6425-46CA-8772-5B0A534C24DA}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -26,7 +26,7 @@
 
 | Роль | Типичные файлы | Не делает |
 |---|---|---|
-| TL | `VirtualLab.sln`, Composition Root, README, `docs/`, CI | Не пишет физику в обработчиках кнопок |
+| TL | `VirtualLab.sln`, Composition Root, интеграция Export, `VirtualLab.Integration.Tests`, README, `docs/`, CI | Не пишет физику в обработчиках кнопок |
 | Core | `VirtualLab.Core/**`, `VirtualLab.Core.Tests/**` | Не добавляет пакеты Avalonia в Core |
 | UI | `VirtualLab.UI/**` (кроме Composition Root), вызовы Export | Не реализует `GetDerivatives` и шаг solver в Click |
 

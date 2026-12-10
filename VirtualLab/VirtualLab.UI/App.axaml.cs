@@ -1,15 +1,16 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
+using VirtualLab.Core.Simulation;
+using VirtualLab.Core.Solvers;
+using VirtualLab.Export;
+using VirtualLab.UI.Views;
 
 namespace VirtualLab.UI;
 
 /// <summary>
 /// Точка сборки приложения (Composition Root).
-/// В каркасе открывается временное окно; MainWindow добавляется в PR UI,
-/// связывание слоёв через CreateEngine() — в PR интеграции.
+/// Создание solver и экспортёров сосредоточено здесь; окно получает готовые зависимости.
 /// </summary>
 public partial class App : Application
 {
@@ -19,20 +20,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new Window
-            {
-                Title = "VirtualLab — Бросок с линейным сопротивлением воздуха",
-                Width = 640,
-                Height = 360,
-                Content = new TextBlock
-                {
-                    Text = "Каркас решения VirtualLab. Окно стенда будет добавлено в PR UI.",
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            };
+            desktop.MainWindow = CreateMainWindow();
         }
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    public static SimulationEngine CreateEngine(ISolver solver) => new(solver);
+
+    public static MainWindow CreateMainWindow() => new(
+        [CreateEngine(new RungeKutta4Solver()), CreateEngine(new EulerSolver())],
+        [new CsvSimulationExporter(), new JsonSimulationExporter()]);
 }
